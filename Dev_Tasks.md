@@ -923,12 +923,20 @@ breakdown** so sweeping in-progress items is never a surprise. Status is a
 
 ---
 
-### 17. Cross-repo collider parity: the SG packet from gist `[◐]` SG1 + SG2 shipped 2026-12-07
+### 17. Cross-repo collider parity: the SG packet from gist `[◐]` SG1 + SG2 shipped 2026-12-07, **confirmed from gist 2026-12-08**; SG5 closed 2026-12-08 (gist now cuts over-cap parts itself)
 
 **Our response back to gist:** [SG_Response_for_GIST.md](SG_Response_for_GIST.md)
-— the doc Bill carries into the gist repo, answering the OPEN HANDOFF block gist
+— the doc Bill carried into the gist repo, answering the OPEN HANDOFF block gist
 added in `7a0dfcf`. It holds the library-parity proof, both repos' numbers side
 by side, the falsifiable 439 → 0 prediction, and five questions for gist.
+**Delivered and answered — gist closed the handoff in `60c6987` (2026-12-08) and
+its own instrument confirmed the 439 → 0.** That doc is now a historical record:
+it is written against the 264-item export, it still says the generator-side code
+is "uncommitted pending Bill's review" (it is committed — `73020f4`, `1411ad2`,
+`5abe377`, `397f9d6`), and its `cup` name-check was wrong on one point (SG7
+below). **Left as-written on purpose** — gist has already read and replied to it,
+so editing it now would desync the record from the reply. For current state read
+this task; for gist's answers read the handoff block in its doc.
 
 **Source:** [../gist/SVG_Generator_Open_Items.md](../gist/SVG_Generator_Open_Items.md) —
 the rationale packet Bill carried over from gist's 2026-12-06 sprite-facing
@@ -1043,6 +1051,84 @@ really changed.
 (`warn` — "decomposition produced no parts"), and SG2 removes it (`ok`). Neither
 alone would have.
 
+#### gist answered back — handoff CLOSED 2026-12-08 (gist commit `60c6987`)
+
+gist updated [../gist/SVG_Generator_Open_Items.md](../gist/SVG_Generator_Open_Items.md)
+after reading our response and ran its own instrument. **Read that doc's top
+block for anything in this section**; the numbers below are gist's, not ours.
+
+`scripts/facing/mirror_stability.ts` over the swapped library: **0** over the
+12-cap (was 1), **0** zero-part entries, **0** of 201,020 `--sweep` hazard cells
+(was **439** of 185,150), and 0 mirror part-count / largest-part / area /
+CW-part deltas. **The 439 → 0 prediction landed.** SG1 and SG2 are done on both
+sides; `scripts/facing/verify.ts` is 47/47 and `validate.ts` holds its baseline,
+so the swap disturbed neither seam.
+
+Our open questions came back answered:
+
+- **Q1 — `view_box` / aspect: YES, gist distorts aspect routinely.** Not a stress
+  grid: **17 of 33** sprite instantiations in gist's hand-authored fixtures are
+  distorted, and **11 of the 15** on a polygon collider (`dynamics_cart` ×1.167,
+  `truck` ×1.153, `box` ×1.10–1.14). Worse in LLM-authored sims *by
+  construction* — the objects prompt says "keep the svg's natural aspect ratio"
+  while `manifest_names_block()` sends names and display names only, so **the
+  model is told to preserve a ratio it is never shown**. gist's conclusion:
+  *"the generator's gate is exact for almost nothing in production"*, through no
+  fault of ours, because no authoring-time transform can predict a
+  non-similarity scale. **This is why SG5 was re-opened** — the answer is
+  headroom, not a transform. See the matching correction in
+  [CLAUDE.md](CLAUDE.md) → Known minor issues (it used to call this a rare
+  residual; it is the normal case).
+  - gist also settled its own side: **`view_box` stays in the manifest and the
+    mapper** (invariant #8 — colliders are authored in each SVG's true viewBox
+    and mapped per-axis; absent it, the mapper defaults to 64×64 and every
+    non-square sprite mis-maps). Only the *prompt instruction* was in question,
+    and gist's recommendation is reword-not-delete. **Nothing for us to change.**
+- **Q3 — the `wooden_bucket` repair is accepted.** 28 → 9 verts, 10 parts
+  (max 13) → 2 parts (max 8), area +2.4%, unobservable (it appears in no fixture
+  or source). ⚠ **Do NOT restore the original 28-vertex outline from
+  `svg_versions`** — Bill confirmed the simplification was deliberate authoring,
+  not an automated coarsen. Keeping the authored outline and letting the engine
+  cope was rejected: Planck truncates silently while Rapier re-hulls, so the two
+  engines would disagree.
+- **Q5 — ratified: stays at EXACT-ZERO.** `COLLINEAR_EPSILON = 1e-6` is right as
+  shipped; no minimum-cross-product rule. A margin rule would delete real
+  geometry, and the number would have to come from a sweep of *post-scaling*
+  cross products that nobody has run. A8's hull fallback stays as gist's backstop
+  for anything landing on ±ε after scaling.
+- **Q4a — the 16 hairline OOB readings are accepted as non-defects.** ≤0.06% of
+  64 units, and gist seats by the sprite's bbox, not the collider's, so none of
+  it reaches the sim. Recorded so a future exact comparison doesn't read them as
+  a regression.
+
+**SG7 (gist-side, and our one factual miss).** Our response read the `cup` grep
+hits as substring noise from the container-synthesis path. They were real:
+`ballIntoCupArc.json` and `ballIntoCupDrop.json` carried a literal
+`"svg": "cup"`, so deleting `cup` silently gave two concave-regression fixtures a
+plain rectangle collider. **Resolved by gist, not by us** — both fixtures were
+Phase-0 relics and are now re-authored to the `container` form, which synthesizes
+the U profile. **`cup` stays deleted** and the 1:1 library is intact. No action
+here; noted because it is the kind of miss a name-check can make from this side.
+
+**The `dress_shoe` loose end is already closed.** The packet warns that the next
+export would orphan `dress_shoe.svg`. It didn't — a later export already shipped.
+Verified 2026-12-07 against what gist serves: **263 items**, `exported_at
+2026-12-08T03:16:21.773Z` (newer than the 264-item 01:32:35 export the packet
+describes), `dress_shoe` gone from the manifest **and** off disk, re-traced
+`pumpkin` v10 (15 verts) and `cactus` v2 (14 verts) both carried, **263 entries /
+263 files, zero orphans either direction, all 263 `approved`.**
+
+- **SG6 — re-confirm the approved-only export path** `[x]` **done 2026-12-08 —
+  nothing has ever reached a manifest with `status !== "approved"`.** Performed as
+  step 1 of the post-SG1 re-triage: the library was re-triaged in the Collider Lab
+  through the **corrected** ring — the first time it had ever been measured by a
+  right gate — and **0 items dropped out of `approved`** (the one green → ✖P flip,
+  `wooden_bucket`, was repaired rather than quarantined). Independently re-checked
+  2026-12-07 against the served manifest: 263 of 263 entries `approved`,
+  `export_mode: all_approved`. The export invariant (✖P/OOB → `fix`; "Download
+  approved" filters `status === "approved"`) held even while the verdict feeding
+  it was computed on the wrong ring.
+
 #### Still open from the packet
 
 - **SG3 — `mirrorable: false` as a manifest field** `[ ]` *approved by Bill
@@ -1061,16 +1147,279 @@ alone would have.
   60%**. Rule: collider's lowest point at the bbox bottom, footprint a flat
   segment ≥30% of width. ⚠ Does **not** fix the resting-contact instability
   itself — that is gist's Rapier core bump. Do not oversell it.
-- **SG5 — per-part vertex budget** `[ ]` *deferred by Bill 2026-12-07:* don't add
-  it yet. Revisit once SG1+SG2 have settled and pick the number from the measured
-  distribution rather than from derived headroom. When it lands it must measure
-  **per decomposed part, never the raw outline** (128 outlines exceed 12 verts
-  with zero parts over). The "both orientations" clause is already dead — gist's
-  A6 landed.
-- **SG6 — re-confirm the approved-only export path** `[ ]` Has anything ever
-  reached a manifest with `status !== "approved"`? Worth one check now that we
-  know the verdict feeding that gate was computed on the wrong ring for the
-  library's whole history.
+- **SG5 — per-part vertex budget** `[x]` **CLOSED 2026-12-08 — superseded by
+  gist's own fix; read the last bullet of this item first. Everything between
+  here and there is history.** Earlier the same day it was DECIDED as a RATCHET,
+  with the correctness half shipped and the code half not. The 2026-12-07
+  deferral was right — the measurement changed the rule's shape from a sweep into
+  a ratchet. **Bill's call: "I'll manually retrace the 3 and we'll adopt ≤8 for
+  newly authored."**
+  - **What forced it: a new hazard class, the scale twin of the mirror bug.**
+    gist's A6 made the census orientation-invariant but **not scale-invariant**.
+    Swept `w` × `h` independently (201,020 cells), exactly **3 of 190** entries
+    crossed the 12-cap, and *only under distortion* — `dress_shoe` first fails at
+    ×1.34, `cactus` at ×1.41, `pumpkin` at ×2.08. All three read clean at native
+    aspect, which is how they hid. Per Q1 above, ×1.34 is not a grid artifact.
+  - **The distribution is gate-shaped, and that is the real finding.** Largest
+    decomposed part over 190 polygon entries at native aspect: 69 at 4–8, 38 at
+    9–10, **83 at exactly 11–12**, and **0 over 12**. The library has been
+    coarsened until it *just* passed a 12-vertex gate, so it currently has almost
+    no headroom by construction.
+  - ✅ **Correctness goal MET (verified by gist 2026-12-08).** Bill re-traced
+    `pumpkin` (28 → 15 verts) and `cactus` (30 → 14) and deleted `dress_shoe`
+    outright. Over-cap cells **262 → 0** and **374 → 0**; under the cap at every
+    aspect swept. Neither new outline carries a collinear vertex, so SG2 stays
+    clean. **The silent-truncation exposure is gone.**
+  - ⚠️ **The ≤8 target was NOT met, and coarsening cannot reach it — read this
+    before writing the code.** Largest parts are **11** (`pumpkin`) and **10**
+    (`cactus`), and two readings got *worse*: `pumpkin`'s native-aspect largest
+    part went **9 → 11**, and `cactus`'s first over-8 failure moved **earlier**,
+    ×1.41 → ×1.23. **Mechanism — a genuine non-monotonicity:** coarsening removes
+    vertices but also removes the places `quickDecomp` can cut, so part count
+    collapses (`pumpkin` 8 → 4, `cactus` 6 → 4) and each surviving part absorbs
+    more vertices. gist's verdict: **"outline coarseness is the wrong lever for a
+    per-part budget"** — same family as the resting-contact and `box`-scale
+    findings, the knob is not a quality dial.
+  - **Therefore the shipped assignment needs a design call first, not a
+    straight implementation.** gist's written ask is "target ≤8 in auto-coarsen
+    and the coarseness slider's default landing spot" — but auto-coarsen's only
+    lever is RDP epsilon, the exact knob just measured as non-monotonic against
+    max-verts-per-part. Wiring ≤8 into `coarsenUntilPlanckSafe` could make the
+    metric worse, as it did on `pumpkin`.
+  - ✅ **LEVER QUESTION RESOLVED 2026-12-07 — measured, and the answer is "enumerate,
+    don't climb."** Bill's framing: *"what if it's more of a 1D or 2D space where
+    you predict values for which ≤8 is true and the knob traverses that space to
+    the locations where ≤8 is met?"* That is the right structure, and a probe over
+    all 189 polygon entries through gist's exact `mapCanonical` confirms it. The
+    space is **(vertex count) × (rotation phase)**, with aspect ratio as a
+    **dimension to take the worst case over, not a third knob** — conflating those
+    is how the three sprites hid. Findings, in full in
+    [Collider_Geometry_Notes.md](Collider_Geometry_Notes.md):
+    - **RDP is the wrong axis; Visvalingam–Whyatt is the right one.** RDP is a
+      *threshold* that drops an unpredictable count per nudge; Visvalingam ranks
+      vertices by effective area and yields a **nested ladder, one ring per vertex
+      count** — an integer axis you can walk while evaluating the true objective
+      per rung. Non-monotonicity stops mattering once you enumerate.
+    - **Invert the objective:** keep the **most** vertices subject to ≤8, not
+      "coarsen until it passes" (escalation stops at the first feasible point going
+      coarser, which can skip a better one).
+    - **≤8 is reachable for 189 of 189** — but at a **median 37% of vertices
+      discarded** (`cherry_blossom_tree` 29→10, `monkey` 35→13, `duck` 34→14).
+      That is the measured price tag on the library-wide sweep gist declined, and
+      it independently justifies the declining.
+    - **38 entries sit at exactly 12** under distortion — "no headroom by
+      construction", now with names (`bird`, `apple`, `asteroid`,
+      `acoustic_guitar`, …). The probe also independently reproduces gist's
+      **0 over the 12-cap**, which validates the transform replication.
+    - **Rotation is a new, free lever** → promoted to its own task, **Task 18**.
+    - ⚠️ **And the search cannot be made a guarantee, which confirms gist's call
+      from this side.** A rotation chosen on a 0.5-step (w,h) grid was re-tested
+      on 2× and 4× finer grids: 8 of 10 hold, but `bar_stool` leaks 8→9 and
+      `barrelwithhoops` **8→11**. The objective is a *discontinuous* function of a
+      *continuous* parameter (chosen diagonals jump where two candidate distances
+      cross), so sampling can never certify it. **Authoring-time search buys
+      margin, never a guarantee** — the real per-part guarantee has to run at the
+      instantiated size, i.e. in gist's `decomposePolygonShape`. This is the same
+      failure shape as SG1, one level up.
+  - **So the ≤8 ratchet ships as a WARNING plus new tools, not as a gate** — see
+    **Task 18**, which carries the implementation. The 12-cap stays the hard line.
+  - **What we still owe, with strengths as gist stated them:** adopt ≤8 as a
+    **target for new and re-traced colliders only**, as a **warn at 9–12, never a
+    block** (83 of 190 entries live there legitimately and must not start
+    failing); measure **per decomposed part, never the raw outline** (128
+    outlines exceed 12 verts with zero parts over); and **do NOT mass re-trace**
+    or let a bulk tool quietly coarsen the 11–12 pile — the art is Bill's, and
+    118 of those 121 are implicated by no measurement. The "both orientations"
+    clause stays dead (A6 landed).
+  - **≤8 is a heuristic here and cannot be made a guarantee** — for Q1's reason:
+    this repo cannot know the authored `w`/`h`, so no authoring-time budget
+    survives an arbitrary non-similarity scale. **A real per-part guarantee
+    belongs in gist**, splitting any over-budget part *after* scaling in
+    `decomposePolygonShape` (lossless, where re-tracing is not). gist records
+    that as the only place it can live, and explicitly **not** as proposed work.
+  - **Enforcement is gist's card A10** — a build-time census sweeping `w` × `h`
+    independently, failing on any part over 12 in ANY cell. Until it lands,
+    ≤8-for-new-work is a convention, not a guarantee, and a green census is a
+    dated spot-check rather than a property.
+  - ✅ **SUPERSEDED 2026-12-08 (later the same day): gist built the guarantee.**
+    The two bullets above are history. gist's `decomposePolygonShape` now cuts
+    any convex part over 12 vertices into under-cap convex pieces after scaling
+    (lossless; 13 → 8 + 7), and its hull fallback goes through the same cut.
+    gist measured its shipped library byte-identical across 199,962 cells and
+    the pre-swap library at 2,178 over-cap cells → 0. For this repo:
+    - the 12-vertex gate and `fix` quarantine **stay**, as authoring hygiene; a
+      miss no longer produces a wrong collider downstream;
+    - **≤8 has no correctness role left**, and gist's A10 over-cap census is not
+      coming (nothing for it to catch);
+    - **SG5 is closed** with nothing further owed from this side;
+    - **Task 18 is parked** (Bill, 2026-12-08) — see the note at its head.
+
+---
+
+### 18. Collider Lab toolkit: rotation, the Visvalingam ladder, and compound authoring `[ ]` — ⏸ PARKED 2026-12-08 (Bill)
+
+> **⚠️ Read before starting any of 18a–18d (2026-12-08).** This task exists to
+> buy headroom under Planck's 12-vertex cap. gist now cuts over-cap parts itself
+> at load (Task 17 → SG5, last bullet), so that headroom protects nothing.
+>
+> | sub-task | still worth doing? |
+> |---|---|
+> | 18a rotate ring | no safety value; cosmetic (fewer, tidier parts) |
+> | 18b Visvalingam ladder | a nicer coarseness slider, independent of the cap; optional |
+> | 18c compound authoring | still closes Task 16's compound/pill thread, for shapes one outline cannot describe; optional |
+> | 18d ≤8 swept warn | **drop** — it warns about a condition gist now handles |
+>
+> **⏸ PARKED by Bill, 2026-12-08** (*"Let's park Task 18"*), all four
+> sub-tasks, until after the GIST MVP. Do not start any of them without Bill
+> reopening the task. The measurements and reasoning below are unchanged and
+> still correct as geometry.
+
+**Framing (Bill's, and it is the organizing principle):** the Lab already gives
+one author — Bill, the generator's only user — **a set of tools to choose between**
+rather than one universal extractor: ◯ Fit circle, ▭ Fit box, ⬡ Trace path,
+▦ Trace silhouette. This task **adds three more tools to that bench** and makes
+≤8 a warning rather than a gate, so there is always something to reach for when a
+shape fights the cap — whether authoring a new object for GIST or repairing an
+existing one.
+
+**Why these three and not others:** they came out of the SG5 lever measurement
+(Task 17 → SG5, and [Collider_Geometry_Notes.md](Collider_Geometry_Notes.md) for
+the geometry). Each occupies a different point on the art-cost axis, which is what
+makes them a *bench* and not a pile.
+
+| tool | art cost | buys | reach for it when |
+|---|---|---|---|
+| ◯ / ▭ primitives *(shipped)* | replaces silhouette | always under cap | the object *is* round or boxy |
+| **⟳ Rotate ring** *(18a)* | **none** | 54/189 improve; 10 cross >8 → ≤8 | always — free, try first |
+| **Visvalingam ladder** *(18b)* | chosen per rung | enumerable search, honest verdict | the shape needs real simplification |
+| **Compound authoring** *(18c)* | **none** | per-part budget by construction | detailed art you refuse to coarsen |
+| **≤8 warn** *(18d)* | — | margin against aspect distortion | new + re-traced work |
+
+#### 18a. ⟳ Rotate ring — the free lever `[ ]` highest value per unit of work
+
+**Mechanism, verified from source, not inferred.** `quickDecomp`
+([node_modules/poly-decomp/src/index.js:478-589](node_modules/poly-decomp/src/index.js#L478-L589))
+resolves the **first reflex vertex in index order**, splits there, recurses on both
+halves, and `return`s — it never considers a later reflex vertex at that level. So
+**which vertex is stored at index 0 selects the root of the entire cut tree.**
+Same vertices, same silhouette, different decomposition.
+
+- **Measured:** over 189 polygon colliders, **54 improve** their worst-case
+  largest part from a pure reorder; **10 cross from >8 to ≤8 outright**
+  (`open_umbrella` 11→8, `bar_stool` 11→8, `alarm_clock` 9→8, `hippo` 9→8,
+  `barrelwithhoops` 9→8, `cfl_bulb`/`halogen_bulb` 9→8, `cypress_tree` 9→6,
+  `watermelon_slice` 9→6, `hamburger` 9→8). `pumpkin` 11→9.
+- **It persists through the manifest.** gist decomposes the ring in manifest
+  order, and `makeCCW` only *reverses* (index 0 survives a reversal), so storing a
+  rotated ring ships the benefit downstream with no gist-side change.
+- **Scope:** a Lab button that searches k = 0…n−1, scores each by worst-case
+  max-part over a (w,h) grid, and stages the best as an edit draft like the other
+  tools. Zero schema change — it rewrites `points` order only.
+- ⚠️ **Validate the chosen k on a FINE grid, and say so in the UI.** On a
+  0.5-step grid 8 of 10 winners hold at 2× and 4× finer, but `bar_stool` leaks
+  8→9 and `barrelwithhoops` **8→11**. Pick k against the finest grid that is
+  affordable, report the grid used, and treat the result as margin rather than a
+  guarantee (Task 17 → SG5 for why this is structural).
+- **Teachable, and worth surfacing in the tooltip:** this is a *relabeling* that
+  changes a greedy algorithm's output. Nothing about the shape changed.
+
+#### 18b. Visvalingam ladder — replace RDP as the coarseness axis `[ ]`
+
+Today both trace tools and the Coarseness slider drive **RDP epsilon**, a distance
+*threshold* whose output vertex count is an unpredictable step function of ε. And
+max-verts-per-part is **non-monotonic** in coarseness — re-tracing `pumpkin`
+28 → 15 verts moved its native-aspect largest part **9 → 11**, because removing a
+vertex also removes a place `quickDecomp` may cut *to*, so parts merge and fatten.
+
+- **Replace the axis with Visvalingam–Whyatt:** rank vertices by effective area,
+  remove smallest-first. That gives a **nested ladder with exactly one ring per
+  vertex count** — an integer axis where the slider position *is* the vertex
+  count, and the Planck verdict can be evaluated per rung.
+- **Invert the objective** in `coarsenUntilPlanckSafe`: keep the **most** vertices
+  subject to the verdict passing, instead of escalating until it first passes.
+  Enumeration makes non-monotonicity irrelevant — the function needn't be
+  well-behaved, only cheap, and each rung is one `quickDecomp` call.
+- **Keep RDP available** for the raw trace ring (it is what turns a 400-point
+  raster trace into something tractable); the ladder governs the *authoring*
+  range the slider exposes. Don't delete a working path.
+- **UI consequence, a genuine improvement:** the slider becomes "how many
+  vertices do you want", with the verdict and part count live beside it — instead
+  of an opaque ε. Preserve the existing detach-on-hand-edit behavior.
+
+#### 18c. Compound authoring — the structural, art-free lever `[ ]` also closes Task 16's last thread
+
+**This answers the open compound/pill question in Task 16 part 1 in the
+affirmative, and now for a measured reason.** If the metric is *max vertices per
+part*, authoring a sprite as 2–3 deliberate pieces satisfies it **by
+construction** — you choose the parts, so no part is oversized — and **no
+silhouette detail is lost**. It is the only lever that is both free of art cost
+and genuinely structural.
+
+- **Why it matters now:** reaching ≤8 by simplification costs a **median 37% of
+  vertices** across the 118 sprites that need it. Compound is the alternative for
+  art Bill won't coarsen.
+- `compound` already exists in the schema, validation recurses per-part, and the
+  manifest/export path carries it (the `convex → polygon` rename applies inside
+  parts). **What's missing is authoring:** `compound` is the one collider type the
+  Lab still treats as read-only.
+- **Scope:** add/remove parts, edit each part with the existing `PolygonEditLayer`
+  / `PrimitiveEditLayer`, per-part Planck verdicts plus a worst-part roll-up. A
+  pill (capsule) is the common special case — two circles plus a box — and is
+  worth a preset.
+
+#### 18d. ≤8 as a WARNING on the SWEPT reading, never a block `[ ]`
+
+- Warn at 9–12, block only over 12. **83 of 190 entries legitimately live at
+  11–12** and must not start failing — the library was coarsened until it just
+  passed a 12-gate, so it has almost no headroom by construction.
+- Surface it where the verdict already lives (`PlanckVerdict` + the Lab's
+  `⚠P`/`✖P` badges) as a third, softer state. Target new and re-traced colliders;
+  **do not** sweep the library, and **do not** let any bulk tool quietly coarsen
+  the 11–12 pile. The art is Bill's.
+- ⚠️ **The warn must read the SWEPT worst case, not the stored-ring verdict
+  (amended 2026-12-08).** `planckReadiness` measures the collider as stored, at
+  native aspect — and that is the reading **all three over-cap sprites passed**
+  while failing under distortion (`dress_shoe` ×1.34, `cactus` ×1.41, `pumpkin`
+  ×2.08). Warning on it would warn on a number we have measured to be optimistic,
+  which is precisely how those three hid. The warn therefore needs `max verts per
+  decomposed part, worst case over an independently swept (w,h) grid` — the
+  quantity [scripts/collider-lever-probe.js](scripts/collider-lever-probe.js)
+  reports.
+- ✅ **And it can run LIVE — measured 2026-12-08, this is the part that makes 18d
+  worth doing.** One 144-cell sweep costs **0.3–1.9 ms** (`wooden_bucket` 0.3,
+  `pumpkin` 0.6, `bird` 1.6, `monkey` 1.9); a 529-cell sweep is still 0.6–7.0 ms.
+  All inside one 16 ms frame, so the swept reading can recompute on every edit
+  alongside the existing verdict. **That makes our half of gist's card A10
+  authoring-time rather than build-time** — a sweep that runs on every edit is
+  never "a thing someone remembers to run", so a green reading stops being a
+  dated claim. gist cannot do this (it only sees colliders at load); we can.
+- **Keep the hard 12-block on the STORED ring**, and add the swept worst case as
+  the warning line beside it. Rationale: the stored-ring reading is what gist
+  decomposes at native aspect, so leaving the block there changes no existing save
+  behavior, and nothing in the library would start failing (the sweep reports
+  0 over cap). Blocking on the swept figure instead would be a policy change —
+  Bill's call, not a default.
+- **Why a warning and not a gate, even swept:** no authoring-time budget survives
+  an arbitrary non-similarity scale, because this repo cannot know gist's authored
+  `w`/`h`, and a swept reading is still a *sampled* one (a rotation chosen on one
+  grid can leak on a finer one — `barrelwithhoops` 8→11). The real guarantee
+  belongs in gist's `decomposePolygonShape`, after scaling. Full reasoning in
+  Task 17 → SG5 and [Collider_Geometry_Notes.md](Collider_Geometry_Notes.md) §7.
+
+**Suggested order:** 18a (free, immediate, no art decisions) → 18d (cheap, makes
+the other tools legible) → 18b (touches the trace path, so do it with care) →
+18c (largest build).
+
+**The measurement is committed: [scripts/collider-lever-probe.js](scripts/collider-lever-probe.js)**
+(2026-12-08), alongside [scripts/clean-collinear.js](scripts/clean-collinear.js).
+**Read-only** — no `--apply`, no Supabase client, no secrets — so re-running it is
+free. Three modes: `--mode=feasibility` (default, library-wide), `--mode=rotation`
+(is a chosen `k` robust across grids), `--mode=oracle` (greedy vs optimal). It
+reads gist's **served** manifest by default and prints the path + `exported_at`,
+because the library runs ahead of the last export and the two can diverge. Every
+number in this task and in [Collider_Geometry_Notes.md](Collider_Geometry_Notes.md)
+is reproducible from it — re-run before trusting any of them, since the library
+moves.
 
 ---
 

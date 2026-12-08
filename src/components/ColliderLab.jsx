@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { isConvexPolygon, planckReadiness } from "../lib/colliderSchema.js";
+import {
+  isConvexPolygon,
+  planckReadiness,
+  findCollinearVertices,
+  normalizeCollider,
+} from "../lib/colliderSchema.js";
 import { parseViewBox, colliderOverflow } from "../lib/svgGeometry.js";
 import { STATUSES, STATUS_CONFIG } from "../lib/constants.js";
 import ColliderGroundTruth from "./ColliderGroundTruth.jsx";
@@ -70,6 +75,28 @@ function isOutOfBounds(item) {
   return colliderOverflow(c, vb.width, vb.height)?.any ?? false;
 }
 
+// Exactly-collinear vertices (SG2). A vertex on the straight line between its
+// neighbours carries no shape, but it makes gist's quickDecomp branch on a sign
+// that floating point destroys once the ring is scaled — returning ZERO parts,
+// i.e. a body with NO collider (Planck falls through the floor, Rapier hangs in
+// midair, neither warns). normalizeCollider now strips these at every DB write,
+// so nothing NEW can carry one; this predicate exists for the back-catalogue
+// authored before that guard, and for anything an import or trash-restore
+// brings back. See normalizeCollider in colliderSchema.js.
+function collinearCount(item) {
+  const c = item.effectivePhysicalProperties?.collider;
+  if (!c) return 0;
+  const rings =
+    c.type === "convex"
+      ? [c.vertices]
+      : c.type === "compound"
+        ? (c.parts ?? [])
+            .filter((p) => p?.type === "convex")
+            .map((p) => p.vertices)
+        : [];
+  return rings.reduce((n, r) => n + findCollinearVertices(r ?? []).length, 0);
+}
+
 export default function ColliderLab({
   items,
   initialSelectedId,
@@ -102,6 +129,12 @@ export default function ColliderLab({
   const oobSet = allLabItems.filter(
     (it) => it.status !== "fix" && isOutOfBounds(it)
   );
+
+  // Collinear-vertex repair targets. Unlike the fix sweeps this is NOT filtered
+  // by status: cleaning is a repair, not a quarantine, so a `fix` item is just
+  // as worth cleaning as an approved one. Items where normalization is a no-op
+  // are excluded, so re-running the button is harmless.
+  const collinearSet = allLabItems.filter((it) => collinearCount(it) > 0);
 
   const labItems = allLabItems.filter((it) => statusFilter.has(it.status));
 
@@ -154,6 +187,55 @@ export default function ColliderLab({
     }
   };
 
+  // Strip exactly-collinear vertices across the library in one pass. Mirrors
+  // bulkMoveToFix's shape (full-set targets, status breakdown in the confirm,
+  // partial-failure reporting) but writes geometry instead of status, so it
+  // leaves every item's status exactly where it was.
+  const bulkCleanCollinear = async () => {
+    if (!onSaveCollider || collinearSet.length === 0 || moving) return;
+    const verts = collinearSet.reduce((n, it) => n + collinearCount(it), 0);
+    const byStatus = collinearSet.reduce((acc, it) => {
+      acc[it.status] = (acc[it.status] || 0) + 1;
+      return acc;
+    }, {});
+    const breakdown = LAB_STATUSES.filter((s) => byStatus[s])
+      .map((s) => `${byStatus[s]} ${STATUS_CONFIG[s].label.toLowerCase()}`)
+      .join(", ");
+    const ok = window.confirm(
+      `Remove ${verts} collinear vertex${verts === 1 ? "" : "es"} from ` +
+        `${collinearSet.length} collider${collinearSet.length === 1 ? "" : "s"} ` +
+        `(${breakdown})?\n\n` +
+        "A collinear vertex sits on the straight line between its neighbours, " +
+        "so removing it does not change the shape at all — but leaving it can " +
+        "make GIST's decomposition return zero parts, giving the object no " +
+        "collider at some sizes. Statuses are not changed. Items become " +
+        "export-stale, so the next download re-includes them."
+    );
+    if (!ok) return;
+    setMoving(true);
+    let done = 0;
+    try {
+      for (const it of collinearSet) {
+        const cleaned = normalizeCollider(
+          it.effectivePhysicalProperties.collider
+        );
+        await onSaveCollider(it.id, cleaned);
+        done += 1;
+      }
+      showToast?.(
+        `Cleaned ${done} collider${done === 1 ? "" : "s"} (${verts} vertices)`
+      );
+    } catch {
+      showToast?.(
+        done > 0
+          ? `Cleaned ${done} of ${collinearSet.length} — the rest failed`
+          : "Collinear clean failed"
+      );
+    } finally {
+      setMoving(false);
+    }
+  };
+
   const facet = SHAPE_FACET;
   const groups = facet.groups
     .map((g) => ({
@@ -177,7 +259,9 @@ export default function ColliderLab({
         </div>
       </div>
 
-      {/* Status filter row + ✖P bulk-move-to-fix */}
+      {/* Status filter row + the bulk sweeps: two quarantines (✖P, OOB) and
+          one repair (collinear clean, which writes geometry and leaves status
+          alone — hence the neutral styling rather than the Fix palette). */}
       <div
         style={{
           display: "flex",
@@ -270,6 +354,40 @@ export default function ColliderLab({
             {moving ? "Moving…" : issue.label}
           </button>
         ))}
+        {/* Repair, not quarantine: this one fixes the geometry in place and
+            leaves status untouched, so it deliberately does NOT wear the Fix
+            palette the two sweeps above share. */}
+        <button
+          onClick={bulkCleanCollinear}
+          disabled={collinearSet.length === 0 || moving}
+          title={
+            collinearSet.length === 0
+              ? "No collider carries an exactly-collinear vertex"
+              : "Remove exactly-collinear vertices (vertices sitting on the straight line between their neighbours). Lossless — the shape does not change — but leaving them can make GIST's decomposition return zero parts, leaving the object with no collider at some sizes. Status is not changed."
+          }
+          style={{
+            fontSize: 12,
+            padding: "4px 10px",
+            borderRadius: "var(--border-radius-md)",
+            cursor:
+              collinearSet.length === 0 || moving ? "default" : "pointer",
+            background: "transparent",
+            color:
+              collinearSet.length === 0
+                ? "var(--color-text-tertiary)"
+                : "var(--color-text-secondary)",
+            border:
+              collinearSet.length === 0
+                ? "0.5px solid var(--color-border-tertiary)"
+                : "0.5px solid var(--color-text-tertiary)",
+            fontWeight: 500,
+            opacity: moving ? 0.6 : 1,
+          }}
+        >
+          {moving
+            ? "Working…"
+            : `Clean collinear (${collinearSet.length})`}
+        </button>
       </div>
 
       {labItems.length === 0 ? (

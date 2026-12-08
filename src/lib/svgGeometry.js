@@ -200,6 +200,16 @@ export function getColliderBounds(collider) {
  * Returns `{ left, top, right, bottom, any }` — each edge holds the
  * overflowing coordinate or null; `any` is true when at least one edge
  * overflows. Returns null if the collider has no well-defined bounds.
+ *
+ * TOLERANCE — there is one, and it is incidental rather than chosen. The
+ * comparisons below are exact, but `getColliderBounds` → `boundsFromPoints`
+ * `round1`s the bounds to 1 dp first, so the effective threshold is ~0.05
+ * viewBox units: a collider reaching 64.04 in a 64-wide box rounds to 64.0
+ * and reads as in-bounds. On the 2026-12-08 export that hid 16 hairline
+ * spills of 0.00–0.04 — desirable (0.04 of 64 is 0.06%, nothing physical),
+ * but worth stating because it is a side effect of someone else's rounding.
+ * If a real epsilon is ever wanted here, make it an argument and drop the
+ * reliance on round1; and if round1 goes, 16 entries start badging OOB.
  */
 export function colliderOverflow(collider, vbWidth, vbHeight) {
   const b = getColliderBounds(collider);

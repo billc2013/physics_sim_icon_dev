@@ -1,5 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../lib/supabase.js";
+import { normalizeCollider } from "../lib/colliderSchema.js";
+
+// Canonicalize the collider inside a physical_properties object before it is
+// persisted. The only transform today is SG2's collinear-vertex strip, applied
+// HERE — at the DB write boundary — rather than only in the Collider Lab,
+// because every collinear collider in the library was authored by Claude
+// (Flows A/B/C), not by the Lab's trace tools. Returns the input unchanged when
+// there is nothing to clean. See normalizeCollider for why a collinear vertex
+// can cost gist its collider entirely.
+function normalizePhysicalProperties(props) {
+  if (!props || typeof props !== "object" || !props.collider) return props;
+  const collider = normalizeCollider(props.collider);
+  return collider === props.collider ? props : { ...props, collider };
+}
 
 // useSvgs is the data layer for the SVG library. It:
 //
@@ -350,7 +364,9 @@ export function useSvgs(user) {
         updated_by: user.id,
       };
       if (parentUuid) row.parent_id = parentUuid;
-      if (physicalProperties) row.physical_properties = physicalProperties;
+      if (physicalProperties) {
+        row.physical_properties = normalizePhysicalProperties(physicalProperties);
+      }
       const { error: dbError } = await supabase.from("physics_svgs").insert(row);
       if (dbError) throw dbError;
       // Reload so the new row appears in the grid.
@@ -459,7 +475,10 @@ export function useSvgs(user) {
       if (!uuid || !user) return;
       const item = items?.find((i) => i.id === id);
       if (!item) return;
-      const merged = { ...(item.physicalProperties || {}), ...patch };
+      const merged = normalizePhysicalProperties({
+        ...(item.physicalProperties || {}),
+        ...patch,
+      });
 
       // Optimistic update: patch the target item's own + effective props.
       const previous = items;

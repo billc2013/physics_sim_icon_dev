@@ -258,6 +258,114 @@ export function isSimplePolygon(vertices) {
   return true;
 }
 
+/**
+ * Tolerance for "this vertex is collinear with its neighbours", as an absolute
+ * cross product in viewBox units.
+ *
+ * NOT a tuning knob, and the measurement says it barely matters: across the
+ * 3,425 vertices of the 175 polygon colliders in the shipped manifest, exactly
+ * 10 have a cross product of PRECISELY zero and the next-smallest is 0.0166.
+ * Any tolerance inside that gap selects the identical ten, so this sits well
+ * below it and exists only to absorb float noise from round2()/RDP. Raising it
+ * past ~0.016 would start deleting vertices that carry real shape.
+ */
+export const COLLINEAR_EPSILON = 1e-6;
+
+/**
+ * Indices of vertices that lie (within COLLINEAR_EPSILON) on the straight line
+ * between their two neighbours. Used by dropCollinearVertices and by the export
+ * diagnostic in App.jsx.
+ */
+export function findCollinearVertices(vertices, eps = COLLINEAR_EPSILON) {
+  const n = Array.isArray(vertices) ? vertices.length : 0;
+  const hits = [];
+  if (n < 4) return hits; // a triangle has no removable vertex
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = vertices[(i - 1 + n) % n];
+    const [bx, by] = vertices[i];
+    const [cx, cy] = vertices[(i + 1) % n];
+    const cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(cross) <= eps) hits.push(i);
+  }
+  return hits;
+}
+
+/**
+ * Remove exactly-collinear vertices from a polygon ring.
+ *
+ * WHY THIS IS A CORRECTNESS FIX, NOT A TIDY-UP (SG2, 2026-12-07). A collinear
+ * vertex carries no shape — deleting it changes the polygon not at all — but it
+ * can make gist hand an engine a body with NO COLLIDER. In exact arithmetic its
+ * cross product is 0; once gist's `mapCanonical` scales the ring, the value
+ * lands on ±ε and `quickDecomp` branches on that sign, returning an EMPTY part
+ * array. gist measured 68 zero-part results over 175 sprites × 113 widths ×
+ * both orientations, confined to `box` and `spike_prime_car` but hitting about
+ * a third of plausible authoring widths for each. On Planck the body falls
+ * through the floor (y = −74.64 m at t = 4 s); on Rapier it hangs motionless at
+ * spawn. No error, no warning. gist now falls back to a convex hull when that
+ * happens (its card A8), but that is a backstop for a defect authored HERE.
+ *
+ * The scale-dependence is the load-bearing detail: a sprite verified at one
+ * size can still detonate at another, so no single-size census retires this.
+ *
+ * Removal is lossless or better. Over the 10 affected sprites in the shipped
+ * manifest, part structure was unchanged on seven and the largest part SHRANK
+ * on three (`box` 7→6 verts, `soccer_goal_side_wireframe` 5→4,
+ * `spike_prime_car` 9→8).
+ *
+ * Iterative: deleting one vertex can expose another (three points authored
+ * along one edge). Never reduces below a triangle.
+ */
+export function dropCollinearVertices(vertices, eps = COLLINEAR_EPSILON) {
+  if (!Array.isArray(vertices)) return vertices;
+  let ring = vertices;
+  // Bounded by the vertex count — each pass removes at most one vertex.
+  for (let pass = 0; pass < vertices.length; pass++) {
+    if (ring.length <= 3) break;
+    const hits = findCollinearVertices(ring, eps);
+    if (!hits.length) break;
+    const drop = hits[0];
+    ring = ring.filter((_, i) => i !== drop);
+  }
+  return ring;
+}
+
+/**
+ * Canonicalize a collider for storage: strip collinear vertices from polygon
+ * rings (recursing into compound parts) and leave primitives untouched.
+ *
+ * Called at every boundary where a collider is created or persisted — the trace
+ * tools (`ringToCollider`), and the two DB write paths in useSvgs
+ * (`insertSvg`, `updatePhysicalProperties`). The DB-write placement is what
+ * makes this durable: all ten collinear colliders in the library came from
+ * Claude's own authored 45° chamfers (two segments where one would do), not
+ * from the trace tools, so filtering only the Lab's generators would leave the
+ * LLM free to keep minting them.
+ *
+ * Returns the input unchanged (same reference) when there is nothing to drop,
+ * so it is cheap to call on every write.
+ */
+export function normalizeCollider(collider, eps = COLLINEAR_EPSILON) {
+  if (!collider || typeof collider !== "object") return collider;
+
+  if (collider.type === "convex") {
+    const cleaned = dropCollinearVertices(collider.vertices, eps);
+    if (cleaned === collider.vertices || cleaned.length === collider.vertices.length) {
+      return collider;
+    }
+    return { ...collider, vertices: cleaned };
+  }
+
+  if (collider.type === "compound") {
+    const parts = Array.isArray(collider.parts) ? collider.parts : [];
+    const next = parts.map((p) => normalizeCollider(p, eps));
+    const changed = next.some((p, i) => p !== parts[i]);
+    return changed ? { ...collider, parts: next } : collider;
+  }
+
+  return collider; // circle / box — primitives have no ring
+}
+
 function segmentsProperlyIntersect(p1, p2, p3, p4) {
   const d1 = Math.sign(orient(p3, p4, p1));
   const d2 = Math.sign(orient(p3, p4, p2));
@@ -333,7 +441,28 @@ export function planckReadiness(collider) {
         };
       }
       try {
-        const ring = verts.map(([x, y]) => [x, y]); // copy — makeCCW mutates
+        // THE Y-FLIP IS LOAD-BEARING — do not "simplify" it away. (SG1, fixed
+        // 2026-12-07.) For the whole prior history of this gate we decomposed
+        // the RAW SVG ring, and gist decomposes the ring its `mapCanonical`
+        // produces (shapeHelpers.ts), which centres the outline, FLIPS Y into
+        // physics-Y-up, and scales per axis. `quickDecomp` walks the ring and
+        // branches on vertex order, and a y-flip reverses a ring's handedness,
+        // so the two sides were decomposing genuinely different polygons: our
+        // raw ring matched gist's MIRRORED collider, never the unmirrored one
+        // it actually builds. Measured over all 175 polygon entries in the
+        // shipped manifest, this one line takes the disagreement count on part
+        // count / largest part from 28 to 1 (and the residual, `box`, is closed
+        // by the collinearity filter below — see dropCollinearVertices).
+        //
+        // Centring and scale are deliberately NOT reproduced: decomposition is
+        // invariant under translation and uniform scale, and we cannot know
+        // gist's authored size anyway. Verified identical to gist's ring at 1×,
+        // 0.05× and 0.02× aspect-preserving scales. The one case we still can't
+        // predict is a sprite instantiated OFF its native aspect ratio, where
+        // gist decomposes an anisotropically distorted ring (divergence jumps
+        // to 24 of 175 at a square 1×1 instantiation of non-square sprites).
+        // That is gist's to resolve, not ours — flagged in the SG1 hand-back.
+        const ring = verts.map(([x, y]) => [x, -y]); // copy + y-flip
         polyDecomp.makeCCW(ring);
         const parts = polyDecomp.quickDecomp(ring);
         if (!parts.length) {

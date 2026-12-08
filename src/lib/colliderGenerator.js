@@ -12,6 +12,7 @@ import {
   MAX_CONVEX_VERTICES,
   VIEWBOX_SIZE,
   planckReadiness,
+  normalizeCollider,
 } from "./colliderSchema.js";
 
 // ---- Public API ----
@@ -309,10 +310,16 @@ export function extractOrderedOutline(svgMarkup, opts = {}) {
  */
 export function ringToCollider(ring, epsilon) {
   const simplified = rdpSimplify(ring, epsilon);
-  return {
+  // normalizeCollider AFTER round2, not before: rounding to 2dp is itself a
+  // way to CREATE exact collinearity (three points that were a hair off a
+  // straight line land on it), which is the shape of the authored-bevel defect
+  // SG2 exists to remove. Cleaning the unrounded ring would miss those.
+  // This is the single funnel for both trace tools, the auto-coarsen loop and
+  // the coarseness slider, so one call covers all four.
+  return normalizeCollider({
     type: "convex",
     vertices: simplified.map(([x, y]) => [round2(x), round2(y)]),
-  };
+  });
 }
 
 /**

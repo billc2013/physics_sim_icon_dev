@@ -6,7 +6,7 @@ import { useSvgs } from "./hooks/useSvgs.js";
 import { useGeneration } from "./hooks/useGeneration.js";
 import { useGenerationQueue } from "./hooks/useGenerationQueue.js";
 import { generateCollider } from "./lib/colliderGenerator.js";
-import { validateCollider } from "./lib/colliderSchema.js";
+import { validateCollider, findCollinearVertices } from "./lib/colliderSchema.js";
 import {
   applyTransformToSvg,
   normalizeForInsert,
@@ -68,6 +68,40 @@ function buildManifestEntry(item) {
       ? { ...props, collider: toManifestCollider(props.collider) }
       : props,
   };
+}
+
+// SG2 export diagnostic (2026-12-07). Reports any exported collider still
+// carrying an exactly-collinear vertex — the defect that can make gist's
+// quickDecomp return ZERO parts, leaving a body with no collider at all
+// (Planck drops it through the floor; Rapier pins it in midair; neither warns).
+//
+// This is a BACKSTOP, not the fix. The fix is normalizeCollider at the two DB
+// write paths in useSvgs, so nothing dirty can be stored in the first place,
+// plus the one-time scripts/clean-collinear.js pass over the back-catalogue.
+// If this ever fires, one of those two was bypassed — which is exactly what
+// makes it worth keeping. Reports, never mutates: an export must ship the
+// bytes the library actually holds, so a silent clean here would hide drift
+// between what the Lab shows, what the DB stores, and what gist loads.
+function findCollinearInExport(items) {
+  const offenders = [];
+  for (const item of items) {
+    const collider = item.effectivePhysicalProperties?.collider;
+    if (!collider) continue;
+    const rings =
+      collider.type === "convex"
+        ? [collider.vertices]
+        : collider.type === "compound"
+          ? (collider.parts || [])
+              .filter((p) => p?.type === "convex")
+              .map((p) => p.vertices)
+          : [];
+    const hits = rings.reduce(
+      (n, ring) => n + findCollinearVertices(ring ?? []).length,
+      0
+    );
+    if (hits) offenders.push({ name: item.id, hits });
+  }
+  return offenders;
 }
 
 // Trigger a browser download of a blob under the given filename.
@@ -715,6 +749,20 @@ function SignedInApp({ user, onSignOut }) {
         items: selectedItems.map(buildManifestEntry),
       };
       zip.file("manifest.json", JSON.stringify(manifest, null, 2));
+    }
+
+    // Backstop diagnostic — see findCollinearInExport. Runs before the
+    // download so the warning is in the console next to the zip that caused it.
+    const collinear = findCollinearInExport(selectedItems);
+    if (collinear.length) {
+      console.warn(
+        `[export] ${collinear.length} exported collider(s) still carry an ` +
+          "exactly-collinear vertex, which can make gist's decomposition " +
+          "return zero parts (body with NO collider) at some authored sizes. " +
+          "Open each in the Collider Lab and re-save to clean it, or run " +
+          "scripts/clean-collinear.js --apply:",
+        collinear
+      );
     }
 
     const blob = await zip.generateAsync({ type: "blob" });

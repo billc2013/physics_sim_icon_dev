@@ -923,6 +923,157 @@ breakdown** so sweeping in-progress items is never a surprise. Status is a
 
 ---
 
+### 17. Cross-repo collider parity: the SG packet from gist `[◐]` SG1 + SG2 shipped 2026-12-07
+
+**Our response back to gist:** [SG_Response_for_GIST.md](SG_Response_for_GIST.md)
+— the doc Bill carries into the gist repo, answering the OPEN HANDOFF block gist
+added in `7a0dfcf`. It holds the library-parity proof, both repos' numbers side
+by side, the falsifiable 439 → 0 prediction, and five questions for gist.
+
+**Source:** [../gist/SVG_Generator_Open_Items.md](../gist/SVG_Generator_Open_Items.md) —
+the rationale packet Bill carried over from gist's 2026-12-06 sprite-facing
+validation drive. Everything in it was found from the gist side and cannot be
+verified from gist, which is why it needs a task here. Standing goal, in Bill's
+words: *"the two products — SVG Generator and GIST — talk the same language and
+use the same core algorithms where colliders are concerned."*
+
+#### SG1 — the gate was measuring the wrong ring `[x]` done 2026-12-07
+
+**The export invariant held; it just guarded a ring gist never builds.**
+`planckReadiness` decomposed the **raw SVG ring**. gist decomposes the ring its
+`mapCanonical` produces (`shapeHelpers.ts`), which centres the outline, **flips
+y** into physics-Y-up, and scales per axis. `quickDecomp` branches on vertex
+order and a y-flip reverses a ring's handedness, so our verdict corresponded to
+gist's **mirrored** collider — never the unmirrored one it actually builds.
+Before the facing feature there was only the unmirrored path, so the gate had
+never measured it. Both sides reported "zero over-cap" while disagreeing with
+each other, which is why it survived the library's whole history.
+
+Fixed by one y-flip in the ring copy ([colliderSchema.js](src/lib/colliderSchema.js),
+`planckReadiness`). Verified from this side with a read-only harness over all
+175 polygon entries of the shipped manifest:
+
+| ring the gate decomposes | disagreements with gist |
+|---|---|
+| raw SVG coords (before) | **28 of 175** |
+| y-flipped (after) | **1** — `box`, and only because of its collinear vertex |
+| y-flipped + SG2 clean | **0** at every aspect-preserving scale |
+
+**Centring and scale are deliberately not reproduced.** Decomposition is
+invariant under translation and uniform scale, and we cannot know gist's
+authored size. Verified identical at 1×, 0.05× and 0.02×.
+
+**Census (the deliverable):** exactly **one** item flips from green to `✖P` —
+`wooden_bucket` (`approved`), which reproduces gist's `10 parts / max 13` number
+exactly, down to the offending part index. Statuses left untouched per Bill's
+call. Whole-manifest verdict through the patched gate: **245 ok / 0 warn / 1 fail**.
+
+**Sequencing note:** gist's card A6 **landed first** (`c883b43`, `mirrorShapeX` +
+`mapCanonical`) — gist now decomposes ONCE unmirrored and reflects the *parts*,
+so there is only one ring to match and SG5's "measure in both orientations"
+clause is moot before it was ever built.
+
+**Found en route — hand back to gist.** A sprite instantiated **off its native
+aspect ratio** has gist decomposing an *anisotropically distorted* ring, which
+no transform on this side can predict: divergence jumps to **24 of 175** at a
+square 1×1 instantiation of non-square sprites (and SG2 barely dents it, 24→23).
+Affine distortion preserves convexity and collinearity but not the distances
+`quickDecomp` picks diagonals by. Not fixable here.
+
+#### SG2 — drop exactly-collinear vertices `[x]` done 2026-12-07
+
+A collinear vertex carries no shape, but in exact arithmetic its cross product
+is 0; once gist scales the ring the value lands on ±ε, `quickDecomp` branches on
+the sign and returns an **empty part array** — a body with **no collider**.
+Planck drops it through the floor (y = −74.64 m at t = 4 s), Rapier pins it
+motionless at spawn, neither warns. gist measured 68 such results over 175
+sprites × 113 widths × both orientations.
+
+**The census here is 10 sprites, not the 2 gist found.** gist found the two that
+*detonate*; ten carry the trigger, all `approved`, one collinear vertex each:
+`box`, `city`, `fishing_boat`, `folding_chair`, `hanging_mass`, `raft`, `sled`,
+`soccer_goal_side_wireframe`, `spike_prime_car`, `tractor`. Removal is lossless
+or better — part structure unchanged on seven, largest part **shrank** on three
+(`box` 7→6, `soccer_goal_side_wireframe` 5→4, `spike_prime_car` 9→8).
+
+**The tolerance is not a tuning knob.** Across the 3,425 vertices of the 175
+polygon colliders, exactly 10 sit at *precisely* zero and the next-smallest
+cross product is **0.0166**. Any tolerance in that gap selects the identical
+ten. `COLLINEAR_EPSILON = 1e-6` sits well below it and exists only to absorb
+float noise from `round2()`/RDP.
+
+Three placements, by Bill's call ("auto-clean on save + trace, AND a diagnostic
+at export"):
+- **`normalizeCollider()`** in [colliderSchema.js](src/lib/colliderSchema.js) —
+  the shared transform (recurses into compound parts; primitives untouched).
+- **Trace side:** called inside `ringToCollider`
+  ([colliderGenerator.js](src/lib/colliderGenerator.js)), the single funnel for
+  both trace tools, auto-coarsen and the coarseness slider. Runs **after**
+  `round2` on purpose — rounding to 2dp is itself a way to *create* exact
+  collinearity.
+- **DB write boundary:** `normalizePhysicalProperties` wraps both
+  `insertSvg` and `updatePhysicalProperties` ([useSvgs.js](src/hooks/useSvgs.js)).
+  Broader than "the Lab's save" deliberately: all ten offenders were authored by
+  **Claude** (45° chamfers drawn as two segments), not by the trace tools, so
+  filtering only the Lab's generators would leave the LLM minting more.
+- **Export diagnostic:** `findCollinearInExport` in [App.jsx](src/App.jsx)
+  console-warns during the zip export. Reports, never mutates — an export must
+  ship the bytes the library actually holds, so a silent clean there would hide
+  drift between Lab, DB and gist. Should never fire now; that is the point.
+
+**Back-catalogue, two paths.** A **"Clean collinear (N)" button in the Collider
+Lab** (added 2026-12-07 at Bill's request — he works in the GUI, and the script
+needs the service-role key). It mirrors the ✖P/OOB sweeps' shape but writes
+geometry instead of status, is not status-filtered (cleaning is a repair, so a
+`fix` item qualifies too), and is styled neutrally to mark the difference.
+Needed because `normalizeCollider` guards new writes while nothing in the UI
+re-saves an untouched collider — `saveDisabled = !dirty || saving || blocked`
+blocks a no-op save, so the back-catalogue had no GUI route at all. Verified
+against the 2026-12-08 export: targets 11 items / 11 vertices, re-run targets 0,
+changes 0 statuses. The script [scripts/clean-collinear.js](scripts/clean-collinear.js) remains the scriptable path,
+dry-run by default, `--apply` to write. Needed because all ten are `approved`,
+so nothing would ever re-save them and the auto-clean would never fire. The dry
+run's printout **is** the audit record: a `physical_properties`-only UPDATE does
+not fire `archive_svg_version` (that only snapshots on `svg_content`/`status`
+changes), so nothing lands in `svg_versions`. Each write bumps `updated_at` but
+not `version`, so the rows become **export-stale** — correct, the geometry
+really changed.
+
+**The two fixes meet on `box`:** SG1 made the gate *detect* the zero-part defect
+(`warn` — "decomposition produced no parts"), and SG2 removes it (`ok`). Neither
+alone would have.
+
+#### Still open from the packet
+
+- **SG3 — `mirrorable: false` as a manifest field** `[ ]` *approved by Bill
+  2026-12-06, not started.* A **hard override** that beats an explicit authored
+  `facing` and reports on gist's diagnostics bus, because a backwards clock face
+  is never what an author meant. Replaces gist's hardcoded `NON_FLIPPING_SPRITES`
+  list, which conflates two different reasons: `alarm_clock` and
+  `large_analog_clock_face` must never mirror (numerals reverse), while `arrow`
+  merely has no motion to infer from — so **`arrow` must NOT carry the flag**.
+  Needs a schema migration (11f), a DetailModal toggle, the manifest field, and
+  a `manifest_version` bump for gist to key off.
+- **SG4 — flush, flat footprint** `[ ]` *accepted 2026-12-06.* gist seats by
+  **bounding box, not collider** (its invariant #1), so a collider floating
+  inside its bbox is dropped at t=0 and bounces at the e=0.8 default. Drop median
+  11 mm, max 557 mm; seating flush recovers the resting-contact census **36% →
+  60%**. Rule: collider's lowest point at the bbox bottom, footprint a flat
+  segment ≥30% of width. ⚠ Does **not** fix the resting-contact instability
+  itself — that is gist's Rapier core bump. Do not oversell it.
+- **SG5 — per-part vertex budget** `[ ]` *deferred by Bill 2026-12-07:* don't add
+  it yet. Revisit once SG1+SG2 have settled and pick the number from the measured
+  distribution rather than from derived headroom. When it lands it must measure
+  **per decomposed part, never the raw outline** (128 outlines exceed 12 verts
+  with zero parts over). The "both orientations" clause is already dead — gist's
+  A6 landed.
+- **SG6 — re-confirm the approved-only export path** `[ ]` Has anything ever
+  reached a manifest with `status !== "approved"`? Worth one check now that we
+  know the verdict feeding that gate was computed on the wrong ring for the
+  library's whole history.
+
+---
+
 ## Completed off-task-list work
 
 ### Trash (soft delete) + rename (2026-06-24) `[x]`

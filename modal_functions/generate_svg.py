@@ -75,9 +75,15 @@ MODEL_TIERS = {
         "output_price_per_mtok": 15.00,
     },
     "advanced": {
-        "model": "claude-opus-4-8",
+        "model": "claude-opus-5",
         "input_price_per_mtok": 5.00,
         "output_price_per_mtok": 25.00,
+        # Opus 5 runs adaptive thinking by default; we pin it explicitly at
+        # high effort so the tier's behavior is documented here rather than
+        # implied by model defaults. Standard (Sonnet 4.6) omits these keys
+        # and therefore runs thinking-off, keeping its cost/latency profile.
+        "thinking": {"type": "adaptive"},
+        "effort": "high",
     },
 }
 DEFAULT_MODEL_TIER = "standard"
@@ -392,7 +398,7 @@ def extract_json_from_response(text: str) -> list[dict]:
         modal.Secret.from_name("anthropic-api"),
         modal.Secret.from_name("supabase_for_svg_gen"),
     ],
-    timeout=120,
+    timeout=300,  # advanced tier (Opus 5, adaptive thinking) runs longer turns
 )
 def generate_svg(
     object_name: str,
@@ -414,8 +420,9 @@ def generate_svg(
         feedback_history: list of feedback strings collected so far.
         color_palette: optional dict with keys {name, light, mid, dark}.
         current_svg: existing SVG markup (for revision), else None.
-        model_tier: "standard" (Sonnet 4.6, default) or "advanced" (Opus 4.8).
-                    Controls which Anthropic model handles the generation.
+        model_tier: "standard" (Sonnet 4.6, default) or "advanced" (Opus 5
+                    with adaptive thinking at high effort). Controls which
+                    Anthropic model handles the generation.
 
     Returns:
         {
@@ -479,17 +486,41 @@ def generate_svg(
     )
     session_id = session_insert.data[0]["id"]
 
+    # Per-tier thinking config. Only the advanced tier defines these keys —
+    # Sonnet 4.6 with the param omitted runs thinking-off, unchanged.
+    thinking_kwargs = {}
+    if tier.get("thinking"):
+        thinking_kwargs["thinking"] = tier["thinking"]
+        thinking_kwargs["output_config"] = {"effort": tier["effort"]}
+
     try:
         # 3. Call Claude. We use the non-streaming API for Task 3 since we
         #    only need the final SVG. Streaming gets added when the Vercel
         #    proxy lands and the UI wants progressive rendering.
+        #
+        #    max_tokens caps thinking + response TOGETHER on thinking-enabled
+        #    models, so the advanced tier needs far more headroom than the
+        #    ~1-2K tokens the SVG answer itself uses. 16000 stays under the
+        #    SDK's non-streaming HTTP-timeout guidance.
         message = anthropic_client.messages.create(
             model=model_id,
-            max_tokens=4096,
+            max_tokens=16000 if thinking_kwargs else 4096,
             system=system_prompt,
             messages=[{"role": "user", "content": user_prompt}],
+            **thinking_kwargs,
         )
 
+        # Opus 5's safety classifiers can decline a request: HTTP 200 with
+        # stop_reason "refusal" and no text content. Fail loudly so the audit
+        # row records it instead of an empty SVG surfacing downstream.
+        if message.stop_reason == "refusal":
+            raise RuntimeError(
+                "Claude declined this generation (stop_reason=refusal). "
+                "Reword the request or try the Standard tier."
+            )
+
+        # Thinking-enabled models return thinking blocks alongside text —
+        # the type filter here keeps only the answer.
         response_text = "".join(
             block.text for block in message.content if block.type == "text"
         )
@@ -544,7 +575,7 @@ def generate_svg(
         modal.Secret.from_name("anthropic-api"),
         modal.Secret.from_name("supabase_for_svg_gen"),
     ],
-    timeout=120,
+    timeout=300,  # advanced tier (Opus 5, adaptive thinking) runs longer turns
 )
 @modal.fastapi_endpoint(method="POST")
 def generate_svg_http(payload: GenerateRequest) -> dict:
@@ -669,18 +700,35 @@ def batch_generate_svg(
     )
     session_id = session_insert.data[0]["id"]
 
+    # Per-tier thinking config — same scheme as generate_svg: only the
+    # advanced tier defines these keys; Standard runs thinking-off.
+    thinking_kwargs = {}
+    if tier.get("thinking"):
+        thinking_kwargs["thinking"] = tier["thinking"]
+        thinking_kwargs["output_config"] = {"effort": tier["effort"]}
+
     try:
         # Batch calls produce much more output (10 SVGs × ~500-1000 tokens
         # each), so we need a generous max_tokens. Stream because non-streaming
         # requests above ~16K max_tokens hit SDK HTTP timeouts; get_final_message
         # reassembles the full response so the rest of the code is unchanged.
+        # On the thinking tier, max_tokens caps thinking + response together,
+        # so it gets extra headroom on top of the batch budget.
         with anthropic_client.messages.stream(
             model=model_id,
-            max_tokens=32768,
+            max_tokens=64000 if thinking_kwargs else 32768,
             system=system_prompt,
             messages=[{"role": "user", "content": user_prompt}],
+            **thinking_kwargs,
         ) as stream:
             message = stream.get_final_message()
+
+        # See generate_svg: fail loudly on a safety-classifier decline.
+        if message.stop_reason == "refusal":
+            raise RuntimeError(
+                "Claude declined this generation (stop_reason=refusal). "
+                "Reword the request or try the Standard tier."
+            )
 
         response_text = "".join(
             block.text for block in message.content if block.type == "text"
@@ -792,7 +840,7 @@ def main(
 
     Optional:
         --feedback "Make it bigger and use more contrast"
-        --model-tier advanced    # use Opus 4.6 instead of the default Sonnet 4.6
+        --model-tier advanced    # use Opus 5 (adaptive thinking, high effort) instead of the default Sonnet 4.6
     """
     feedback_list = [feedback] if feedback else None
     result = generate_svg.remote(

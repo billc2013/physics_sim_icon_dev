@@ -12,6 +12,24 @@ The project has migrated from a single Claude.ai artifact ([gist-svg-manager.jsx
 
 For full project context, architecture diagram, schema details, and rationale, **read [overview_April_7.md](overview_April_7.md)**. That file is the source of truth for "why"; this file is the source of truth for "how to work in the repo." For the *geometry* under the collider tools — reflex vertices, why `quickDecomp` is order- and scale-dependent, and why the ≤8 budget is a warning rather than a gate — read **[Collider_Geometry_Notes.md](Collider_Geometry_Notes.md)**.
 
+## Where this repo lives (since 2026-12-08)
+
+This repo sits beside GIST inside an orchestration folder,
+`GIST_Sim_Work/Two_REPOS--gist_and_sim_icon_dev_generator/`, so `../gist` resolves as before
+(including the default manifest path in [scripts/collider-lever-probe.js](scripts/collider-lever-probe.js)).
+The parent folder's `CLAUDE.md` holds the **cross-repo working contract** (what the generator
+guarantees, what GIST guarantees) and the open items ranked for the GIST MVP — read it for
+anything that spans both repos; day-to-day work and commits still happen here.
+
+Two things are tied to the folder's absolute path, so re-check them if it ever moves again:
+
+- **`.venv` is path-bound.** Python bakes the absolute path into every script in `.venv/bin`
+  and into `activate`, so after a move `.venv/bin/modal` dies with "bad interpreter". Rebuilt
+  2026-12-08 from a `pip freeze` of the old one (identical 95 packages). To repeat:
+  `.venv/bin/python -m pip freeze > /tmp/freeze.txt` (this still works when the scripts don't),
+  move the old `.venv` aside, `python3.14 -m venv .venv`, `.venv/bin/python -m pip install -r /tmp/freeze.txt`.
+- **The Vercel link is NOT path-bound** — `.vercel/project.json` stores only project and org IDs.
+
 ## Current state (as of last session)
 
 Working end-to-end **on localhost**:
@@ -49,6 +67,11 @@ Done (off-task-list):
   - ✓ **OOB as a second fix-worthy issue (2026-07-24)** — colliders spilling past their icon's viewBox now badge `OOB` in the Lab and have their own **"Move all OOB → Fix"** sweep button. Single-source predicate: `colliderOverflow()` in [svgGeometry.js](src/lib/svgGeometry.js), shared by the inspector's warning, the badge, and the sweep.
   - ◐ **Fix options (part 1):** ✓ **◯ Fit circle / ▭ Fit box** primitive tools + drag-handle **resize** (`PrimitiveEditLayer`) — the direct fix for round/rectangular ✖P items; circle/box are now first-class editable. ✓ **Auto-coarsen until Planck-safe + coarseness slider (2026-08-06)** — both trace tools now escalate their RDP epsilon until the exact Planck verdict passes (`coarsenUntilPlanckSafe` in [colliderGenerator.js](src/lib/colliderGenerator.js)), so a fresh trace is born Planck-safe instead of landing in the fix queue; a **Coarseness slider** in the ground-truth view re-simplifies the raw trace ring live for manual override. `bird` pilot re-traced + verified green 2026-08-06 (closed Task 15, incl. Bill confirming gist's dev-build CC2 warn). Part 1's only open thread: whether compound/pill authoring is still needed.
   - See [Collider Lab](#collider-lab) and [Dev_Tasks.md](Dev_Tasks.md) Task 16.
+- ◐ Cross-repo collider parity (Task 17, **2026-12-07 → 12-08**) — the SG packet from gist:
+  - ✓ **SG1** (the Planck verdict decomposes the y-flipped ring gist actually builds) and **SG2** (collinear vertices stripped at every write) shipped 2026-12-07, confirmed by gist's own instrument 2026-12-08. SG6 (approved-only export) checked and closed.
+  - ✓ **SG5 closed 2026-12-08** — gist now cuts any decomposed part over 12 vertices itself, after scaling. The 12-vertex gate and the `fix` quarantine here are **authoring hygiene**, no longer the thing standing between a sprite and a wrong collider.
+  - ✗ **SG3 — `mirrorable: false` manifest field. The one cross-repo item this repo still owes, and the suggested next task.** SG4 (footprint check) is open and unscheduled.
+- ⏸ Collider Lab toolkit (Task 18 — rotate ring, Visvalingam ladder, compound authoring, ≤8 warn) — **PARKED by Bill 2026-12-08 until after the GIST MVP. Don't start any part of it unprompted.** The measurement behind it is committed: [scripts/collider-lever-probe.js](scripts/collider-lever-probe.js) and [Collider_Geometry_Notes.md](Collider_Geometry_Notes.md).
 
 See [Dev_Tasks.md](Dev_Tasks.md) for the prioritized backlog and what each remaining task involves.
 

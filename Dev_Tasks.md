@@ -32,6 +32,22 @@ The app works end-to-end on `vercel dev` (login → grid → review → four gen
 - `modal deploy modal_functions/generate_svg.py` (deploys the new `batch_generate_svg_http` endpoint)
 - `vercel env add MODAL_BATCH_ENDPOINT_URL development` (the URL printed by `modal deploy` for the batch endpoint)
 
+**Where things stand, 2026-12-08 (read this before the older order below):** the
+GIST MVP beta now sets priorities, and most of what a teacher would notice is
+GIST-side work. From this repo:
+
+1. **Check Task 11's deadline first.** Legacy `service_role` keys are deleted
+   "late 2026" and it is December. Modal's generation *and* the daily keep-alive
+   use that key; if it dies the keep-alive fails and the free-tier DB can pause.
+   Look up the exact date in the Supabase dashboard, then schedule accordingly.
+2. **Task 17 → SG3** (`mirrorable: false` manifest field) — the one cross-repo
+   item this repo still owes. Small. One design call: store the flag inside
+   `physical_properties` (no migration) or as its own column.
+3. **Task 18 is PARKED** (Bill, 2026-12-08) until after the MVP. Task 17's SG5 is
+   closed; SG4 is open and unscheduled.
+
+The app-deploy order below is unchanged but sits behind the MVP.
+
 **Suggested next-task order from here:**
 1. **Task 9b** (Vercel auto-deploy) — unlocks Duncan signing up via the production URL AND unblocks the remaining production-walkthrough piece of Task 10. *Deferred by Bill for now — still testing on localhost.*
 2. **Task 4** (insert Duncan into project_members) — 10-second SQL after he signs up

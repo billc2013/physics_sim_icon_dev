@@ -18,7 +18,7 @@ Done locally:
 - ✓ Batch generate by category (Flow C) + color variant generation (Flow D)
 - ✓ Generation queue: Flows B, C, D are fire-and-forget with sequential processing and QueuePanel review
 - ✓ Color variants insert as NEW items named `{color}_{objectName}` with `colorTag` set
-- ✓ Task 8 keep_alive cron (modal_functions/keep_alive.py, Sunday 06:00 UTC)
+- ✓ Task 8 keep_alive cron (modal_functions/keep_alive.py, daily 06:00 UTC since 2026-06-24; was Sunday-only)
 - ✓ Collider system: schema + validation, programmatic SVG→collider generator, interactive vertex editor, LLM-generated colliders on Flows A/B/C
 - ✓ Parent-child parenting: `parent_id` column, always-inherit physical_properties, color dots on parent cards, ↑parent on variant cards, manifest uses effectivePhysicalProperties
 
@@ -45,6 +45,11 @@ GIST-side work. From this repo:
    `physical_properties` (no migration) or as its own column.
 3. **Task 18 is PARKED** (Bill, 2026-12-08) until after the MVP. Task 17's SG5 is
    closed; SG4 is open and unscheduled.
+4. **Drop `exported_by` from the export manifest** (Bill, 2026-12-08, recorded in
+   the orchestration folder's open items, #8). `handleConfirmDownload` in
+   [App.jsx](src/App.jsx) writes `exported_by: user.email` into the manifest, and GIST
+   serves the manifest publicly at `/renderables/manifest.json`. Fix it here, then
+   GIST needs a fresh export. The `last_exported_by` DB column is unaffected.
 
 The app-deploy order below is unchanged but sits behind the MVP.
 
@@ -194,7 +199,7 @@ Done. File: `modal_functions/keep_alive.py`.
 
 What landed:
 - Separate Modal app (`gist-keep-alive`) with a single `keep_alive` function
-- Schedule: `modal.Cron("0 6 * * 0")` — every Sunday at 06:00 UTC (matches the pg_cron fallback in the schema)
+- Schedule: `modal.Cron("0 6 * * 0")` — every Sunday at 06:00 UTC (matches the pg_cron fallback in the schema). **Changed to daily, `"0 6 * * *"`, on 2026-06-24** (commit `54503f2`); the code is the reference.
 - Reuses the existing `supabase_for_svg_gen` Modal secret — no new secret needed
 - Updates the `heartbeat` singleton row (`id = 1`) with `last_ping = now()`
 - Includes a `modal run` local entrypoint for manual testing
@@ -939,7 +944,7 @@ breakdown** so sweeping in-progress items is never a surprise. Status is a
 
 ---
 
-### 17. Cross-repo collider parity: the SG packet from gist `[◐]` SG1 + SG2 shipped 2026-12-07, **confirmed from gist 2026-12-08**; SG5 closed 2026-12-08 (gist now cuts over-cap parts itself)
+### 17. Cross-repo collider parity: the SG packet from gist `[◐]` SG1 + SG2 shipped 2026-12-07, **confirmed from gist 2026-12-08, and in production by a browser drive the same day**; SG5 closed 2026-12-08 (gist now cuts over-cap parts itself)
 
 **Our response back to gist:** [SG_Response_for_GIST.md](SG_Response_for_GIST.md)
 — the doc Bill carried into the gist repo, answering the OPEN HANDOFF block gist
@@ -1145,6 +1150,34 @@ describes), `dress_shoe` gone from the manifest **and** off disk, re-traced
   approved" filters `status === "approved"`) held even while the verdict feeding
   it was computed on the wrong ring.
 
+#### Confirmed in production — VM browser drive, 2026-12-08
+
+GIST `b98c2bf` went live at https://gist-bill-dev.vercel.app serving our
+2026-12-08T03:16Z export (263 entries: 189 polygon, 42 box, 32 circle). A VM
+agent drove the **live site in a real browser** (Playwright/Chromium), plus a
+local copy and GIST's seam harnesses. Report:
+`../../VM_Agent_Testing_of_GIST/2026-12-08-facing-recheck/findings.md`. What it
+settles for this repo:
+
+- **SG1 and SG2 hold in production, not only by instrument.** `box` and
+  `spike_prime_car` have a collider at every size tried (Dec 6 fixture size,
+  native at 1.5 m and 4.0 m, one off-aspect), both facings, both engines, and
+  rest on the floor. On Dec 6 they had none when unmirrored. No diagnostic
+  fires: the shipped outlines no longer trigger an empty decomposition at all,
+  which is SG2's collinear filter doing its job.
+- **All 263 sprites mirror as an exact part-for-part reflection** (max vertex
+  error 0.1 mm), on the live site and the local build.
+- **`wooden_bucket`** (re-traced 28 → 9 vertices) renders in all 14 variants on
+  both engines: 2 parts, 3 and 8 vertices. On Dec 6 it blanked the page.
+- **Library-wide seam sweep** (199,962 cells): 0 empty decompositions, largest
+  part 12, 0 over cap; `overcap_split` hash `0d81875d80b49297`, unchanged.
+- **GIST's split works in the browser.** With the pre-swap library at the old
+  `dress_shoe` / `cactus` / `pumpkin` crossings (×1.34 / ×1.41 / ×2.08), the
+  largest part is 8 and the outline is unchanged (IoU ≥ 0.9999).
+
+Nothing in the drive reopens SG5 or Task 18. It also re-reported `exported_by`
+in the live manifest (see the 2026-12-08 status block at the top of this file).
+
 #### Still open from the packet
 
 - **SG3 — `mirrorable: false` as a manifest field** `[ ]` *approved by Bill
@@ -1260,7 +1293,7 @@ describes), `dress_shoe` gone from the manifest **and** off disk, re-traced
   - ✅ **SUPERSEDED 2026-12-08 (later the same day): gist built the guarantee.**
     The two bullets above are history. gist's `decomposePolygonShape` now cuts
     any convex part over 12 vertices into under-cap convex pieces after scaling
-    (lossless; 13 → 8 + 7), and its hull fallback goes through the same cut.
+    (lossless; 13 → 7 + 8), and its hull fallback goes through the same cut.
     gist measured its shipped library byte-identical across 199,962 cells and
     the pre-swap library at 2,178 over-cap cells → 0. For this repo:
     - the 12-vertex gate and `fix` quarantine **stay**, as authoring hygiene; a

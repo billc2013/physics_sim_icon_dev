@@ -294,7 +294,7 @@ hard line because that's where correctness actually lives.
 > The geometry is the easy case from §1: a convex polygon cut along a diagonal
 > gives two convex polygons, so no decomposition algorithm is needed, only a
 > choice of diagonals. GIST fans from one vertex and shares the fan's triangles
-> evenly, so a 13-gon becomes an 8-gon and a 7-gon. Silhouette, area and mass
+> evenly, so a 13-gon becomes a 7-gon and an 8-gon. Silhouette, area and mass
 > are unchanged, which is what no amount of re-tracing could offer.
 >
 > Measured on the old library that still had over-cap sprites: 2,178 over-cap

@@ -77,7 +77,10 @@ def scan(root: Path) -> dict:
     """Return {relpath: {sha1, size, mtime}} for tracked files."""
     out = {}
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        # Also skip any Python venv by its marker file, whatever it is named
+        # (e.g. a `.venv.old-path` moved aside during a rebuild).
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS
+                       and not os.path.isfile(os.path.join(dirpath, d, "pyvenv.cfg"))]
         for name in filenames:
             if name in SKIP_NAMES:
                 continue

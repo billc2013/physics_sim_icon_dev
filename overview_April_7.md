@@ -27,7 +27,7 @@ Vercel (hosting + serverless API routes)
         ▼
 Modal.com (serverless functions + secrets)
   ├── generate_svg() — calls Claude API, logs usage
-  └── keep_alive() — weekly Supabase heartbeat (free tier)
+  └── keep_alive() — daily Supabase heartbeat (free tier)
         │
         ▼
 Anthropic Claude API (claude-sonnet-4-20250514)
@@ -226,7 +226,7 @@ gist-physics-svgs/
 │   └── security-fixes.sql     # Security advisor fixes
 ├── modal_functions/
 │   ├── generate_svg.py        # SVG generation via Claude API
-│   └── keep_alive.py          # Weekly Supabase heartbeat
+│   └── keep_alive.py          # Daily Supabase heartbeat
 └── assets/
     └── svgs/                  # 50 initial SVG files (reference copies)
 ```

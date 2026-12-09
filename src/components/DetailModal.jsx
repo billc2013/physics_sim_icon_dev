@@ -70,6 +70,7 @@ export default function DetailModal({
   onAcceptUpload,
   onDiscardUpload,
   onEditInColliderLab,
+  onSetMirrorable,
   onDuplicate,
   onRename,
   onTrash,
@@ -139,6 +140,9 @@ export default function DetailModal({
   const isChild = !!item.parentId;
   const effectiveProps = item.effectivePhysicalProperties;
   const savedCollider = effectiveProps?.collider ?? null;
+  // SG3: only an explicit `false` blocks mirroring; absent means mirrorable.
+  // Stored with the collider in physical_properties, so variants inherit it.
+  const neverMirror = effectiveProps?.mirrorable === false;
   // Underlying SVG's viewBox dims drive the collider overlay's coord
   // space, so a non-square viewBox (e.g. 35×64 after rescale) doesn't
   // make the collider look stretched/shrunk relative to the SVG.
@@ -615,6 +619,43 @@ export default function DetailModal({
               {savedCollider ? "Edit in Collider Lab" : "Add in Collider Lab"} &#8599;
             </button>
           </div>
+        )}
+
+        {/* SG3 mirror lock. Exported as the manifest's `mirrorable` field;
+            gist then never mirrors this sprite, even under an authored
+            `facing`. For sprites where a mirror is WRONG (numerals, text),
+            not ones that merely have no direction (arrow stays unticked).
+            Read-only on colour variants: they inherit from the parent. */}
+        {!isIdeaOnly && (
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              marginBottom: 12,
+              padding: "8px 10px",
+              borderRadius: "var(--border-radius-md)",
+              border: "0.5px solid var(--color-border-tertiary)",
+              fontSize: 12,
+              color: "var(--color-text-secondary)",
+              cursor: isChild ? "default" : "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={neverMirror}
+              disabled={isChild}
+              onChange={(e) => onSetMirrorable?.(item, !e.target.checked)}
+            />
+            <span>
+              Never mirror
+              <span style={{ color: "var(--color-text-tertiary)" }}>
+                {isChild
+                  ? ` · inherited from ${item.parentId}`
+                  : " · text or numerals would read backwards"}
+              </span>
+            </span>
+          </label>
         )}
 
         {/* Pending change preview panel. Used by both manual uploads and

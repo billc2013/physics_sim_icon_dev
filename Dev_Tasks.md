@@ -40,9 +40,9 @@ GIST-side work. From this repo:
    "late 2026" and it is December. Modal's generation *and* the daily keep-alive
    use that key; if it dies the keep-alive fails and the free-tier DB can pause.
    Look up the exact date in the Supabase dashboard, then schedule accordingly.
-2. **Task 17 → SG3** (`mirrorable: false` manifest field) — the one cross-repo
-   item this repo still owes. Small. One design call: store the flag inside
-   `physical_properties` (no migration) or as its own column.
+2. **Task 17 → SG3** (`mirrorable: false` manifest field) — ◐ **code done
+   2026-12-09** (stored inside `physical_properties`, no migration; manifest v3).
+   Left: Bill ticks the two clocks, then one full export to GIST.
 3. **Task 18 is PARKED** (Bill, 2026-12-08) until after the MVP. Task 17's SG5 is
    closed; SG4 is open and unscheduled.
 4. ✅ **Code done 2026-12-09; reaches GIST with the SG3 export.** **Drop `exported_by` from the export manifest** (Bill, 2026-12-08, recorded in
@@ -1183,8 +1183,8 @@ in the live manifest (see the 2026-12-08 status block at the top of this file).
 
 #### Still open from the packet
 
-- **SG3 — `mirrorable: false` as a manifest field** `[ ]` *approved by Bill
-  2026-12-06, not started.* A **hard override** that beats an explicit authored
+- **SG3 — `mirrorable: false` as a manifest field** `[◐]` *approved by Bill
+  2026-12-06; code done 2026-12-09, awaiting the flags and the export.* A **hard override** that beats an explicit authored
   `facing` and reports on gist's diagnostics bus, because a backwards clock face
   is never what an author meant. Replaces gist's hardcoded `NON_FLIPPING_SPRITES`
   list, which conflates two different reasons: `alarm_clock` and
@@ -1192,6 +1192,35 @@ in the live manifest (see the 2026-12-08 status block at the top of this file).
   merely has no motion to infer from — so **`arrow` must NOT carry the flag**.
   Needs a schema migration (11f), a DetailModal toggle, the manifest field, and
   a `manifest_version` bump for gist to key off.
+  - **Built 2026-12-09, with one change to that shape, agreed by Bill: no
+    migration.** The flag lives **inside `physical_properties`** as
+    `mirrorable: false`. Colour variants inherit it with the collider (a
+    recoloured clock has the same numerals); every write path merges, so it
+    survives collider saves, rescales and Claude revisions; nothing to run in the
+    SQL editor and no `modal deploy` (Claude never sees or writes it). A column
+    would have needed a migration, a `svgs_with_details` rebuild, its own child
+    inheritance and a new mutation, for one boolean on 2 of 263 sprites.
+  - **UI:** a "Never mirror" checkbox under the collider row in DetailModal
+    (`handleSetMirrorable` in App.jsx writes to the parent; read-only on
+    variants, hidden for idea_only). Un-ticking writes `mirrorable: true`.
+  - **Manifest v3:** `buildManifestEntry` lifts the flag out to a top-level
+    `mirrorable` boolean on **every** entry, beside `view_box`; anything but an
+    explicit `false` exports as `true`. Checked by running the real function:
+    collider-only entries (all 263 today) export unchanged apart from
+    `mirrorable: true`.
+  - **Left to do (Bill):** tick `alarm_clock` and `large_analog_clock_face`
+    (neither has variants; `arrow` stays unticked), then **Download approved →
+    All approved** with the manifest, so the whole file is replaced. That export
+    also removes `exported_by` from GIST's live copy.
+  - **For the GIST session**, which keeps `NON_FLIPPING_SPRITES` until this
+    export arrives: *treat a missing `mirrorable` as `true`; only an explicit
+    `mirrorable: false` blocks mirroring, and it beats an authored `facing`, with
+    a report on the diagnostics bus.* Two code facts as of `b98c2bf`:
+    `resolveMirrored` checks explicit `facing` BEFORE the list, so the manifest
+    check must move above it; and once the list is gone, `arrow` will auto-mirror
+    under leftward motion (intended per A2). `verify.ts:58` asserts the list.
+    Land the reader and the new manifest in one commit, so the clocks are never
+    unprotected in between.
 - **SG4 — flush, flat footprint** `[ ]` *accepted 2026-12-06.* gist seats by
   **bounding box, not collider** (its invariant #1), so a collider floating
   inside its bbox is dropped at t=0 and bounces at the e=0.8 default. Drop median

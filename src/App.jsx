@@ -50,9 +50,19 @@ function toManifestCollider(collider) {
 // approved" flow and the Collider Lab single-item download so the two can't
 // drift — the manifest shape is a contract the gist pipeline reads. Uses
 // effectivePhysicalProperties so children carry their parent's props.
+//
+// SG3 (manifest_version 3): `mirrorable` is STORED inside physical_properties,
+// so colour variants inherit it like the collider, but EXPORTED as a top-level
+// entry field beside view_box, the shape gist asked for. It is emitted on every
+// entry as a boolean (absent or anything but `false` → true), so in a v3
+// manifest a missing field can only mean an older manifest. It is stripped from
+// the exported physical_properties; if nothing else is left there, that exports
+// as null, exactly as an item with no physical properties did before.
 function buildManifestEntry(item) {
   const vb = parseViewBox(item.svg);
-  const props = item.effectivePhysicalProperties;
+  const stored = item.effectivePhysicalProperties;
+  const { mirrorable, ...rest } = stored ?? {};
+  const props = stored == null ? stored : Object.keys(rest).length ? rest : null;
   return {
     name: item.id,
     display_name: item.label,
@@ -64,6 +74,9 @@ function buildManifestEntry(item) {
     // per-sprite fetch-and-parse pass at sim mount. null → gist falls back
     // to inferring from the SVG, as it did for manifest_version 1.
     view_box: vb ? [vb.x, vb.y, vb.width, vb.height] : null,
+    // false only for sprites that must never mirror (numerals, text). gist
+    // treats it as a hard override that beats an authored `facing`.
+    mirrorable: mirrorable !== false,
     physical_properties: props
       ? { ...props, collider: toManifestCollider(props.collider) }
       : props,
@@ -290,6 +303,17 @@ function SignedInApp({ user, onSignOut }) {
   const updateStatus = wrapMutation(svgs.updateStatus);
   const updateNotes = wrapMutation(svgs.updateNotes);
   const updateColor = wrapMutation(svgs.updateColor);
+
+  // SG3: `mirrorable: false` marks a sprite that must never mirror (numerals or
+  // text would read backwards). It lives inside physical_properties, so it is
+  // written to the parent for a colour variant; children always inherit.
+  const handleSetMirrorable = async (item, mirrorable) => {
+    try {
+      await svgs.updatePhysicalProperties(item.parentId ?? item.id, { mirrorable });
+    } catch (e) {
+      showToast(`Error: ${e.message ?? e}`);
+    }
+  };
 
   const addFeedback = async (id) => {
     if (!feedbackText.trim()) return;
@@ -742,7 +766,8 @@ function SignedInApp({ user, onSignOut }) {
     if (includeManifest) {
       const manifest = {
         // v2: entries carry view_box + the collider type rename convex→polygon.
-        manifest_version: 2,
+        // v3 (SG3): every entry carries a top-level boolean `mirrorable`.
+        manifest_version: 3,
         exported_at: new Date().toISOString(),
         // No exported_by: GIST serves this file publicly, and an email address
         // must not ride along (removed 2026-12-09). Who exported each item is
@@ -981,6 +1006,7 @@ function SignedInApp({ user, onSignOut }) {
           onAcceptUpload={handleAcceptUpload}
           onDiscardUpload={handleDiscardUpload}
           onEditInColliderLab={handleEditInColliderLab}
+          onSetMirrorable={handleSetMirrorable}
           onDuplicate={handleOpenDuplicate}
           onRename={handleRename}
           onTrash={handleTrash}

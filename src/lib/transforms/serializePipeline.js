@@ -13,7 +13,6 @@ export function serializePipeline({
   sourceFilename,
   parseResult,
   transformedRows,
-  userEmail,
 }) {
   const effectiveSteps = pipeline.steps
     .filter((s) => {
@@ -41,7 +40,8 @@ export function serializePipeline({
       value_range: [vLo, vHi],
     },
     exported_at: new Date().toISOString(),
-    exported_by: userEmail ?? null,
+    // No exported_by (removed 2026-12-09): the bundle can be shared or
+    // committed downstream, and an email address must not travel with it.
   };
 }
 

@@ -21,7 +21,7 @@ import { serializePipeline } from "../../lib/transforms/serializePipeline.js";
 //   - Pipeline of three transforms: trim (via brush), resample, remap
 //   - Live before/after charts
 // Coming next: download bundle (cleaned.csv + pipeline.json).
-export default function DataTransformPage({ userEmail }) {
+export default function DataTransformPage() {
   const [filename, setFilename] = useState(null);
   const [parseResult, setParseResult] = useState(null);
   const [pipeline, setPipeline] = useState(null);
@@ -69,7 +69,6 @@ export default function DataTransformPage({ userEmail }) {
           parseResult={parseResult}
           pipeline={pipeline}
           onPipelineChange={setPipeline}
-          userEmail={userEmail}
         />
       )}
     </div>
@@ -193,7 +192,6 @@ function ParsedView({
   parseResult,
   pipeline,
   onPipelineChange,
-  userEmail,
 }) {
   const { rows, timeLabel, valueLabel, warnings } = parseResult;
   const [downloadError, setDownloadError] = useState(null);
@@ -234,7 +232,6 @@ function ParsedView({
         sourceFilename: filename,
         parseResult,
         transformedRows,
-        userEmail,
       });
 
       const zip = new JSZip();

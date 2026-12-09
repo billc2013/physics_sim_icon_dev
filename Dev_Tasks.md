@@ -45,8 +45,11 @@ GIST-side work. From this repo:
    `physical_properties` (no migration) or as its own column.
 3. **Task 18 is PARKED** (Bill, 2026-12-08) until after the MVP. Task 17's SG5 is
    closed; SG4 is open and unscheduled.
-4. **Drop `exported_by` from the export manifest** (Bill, 2026-12-08, recorded in
-   the orchestration folder's open items, #8). `handleConfirmDownload` in
+4. ✅ **Code done 2026-12-09; reaches GIST with the SG3 export.** **Drop `exported_by` from the export manifest** (Bill, 2026-12-08, recorded in
+   the orchestration folder's open items, #8). Removed from both `manifest.json` and
+   the Data Transforms `<name>_pipeline.json`, with no replacement. GIST's live copy
+   keeps the address until it takes the next full export, which rides with SG3.
+   What the item said before the fix: `handleConfirmDownload` in
    [App.jsx](src/App.jsx) writes `exported_by: user.email` into the manifest, and GIST
    serves the manifest publicly at `/renderables/manifest.json`. Fix it here, then
    GIST needs a fresh export. The `last_exported_by` DB column is unaffected.

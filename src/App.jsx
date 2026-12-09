@@ -744,7 +744,9 @@ function SignedInApp({ user, onSignOut }) {
         // v2: entries carry view_box + the collider type rename convex→polygon.
         manifest_version: 2,
         exported_at: new Date().toISOString(),
-        exported_by: user.email,
+        // No exported_by: GIST serves this file publicly, and an email address
+        // must not ride along (removed 2026-12-09). Who exported each item is
+        // recorded in the DB (physics_svgs.last_exported_by) instead.
         export_mode: mode,
         items: selectedItems.map(buildManifestEntry),
       };
@@ -856,7 +858,7 @@ function SignedInApp({ user, onSignOut }) {
           userEmail={user.email}
           onSignOut={onSignOut}
         />
-        <DataTransformPage userEmail={user.email} />
+        <DataTransformPage />
       </div>
     );
   }

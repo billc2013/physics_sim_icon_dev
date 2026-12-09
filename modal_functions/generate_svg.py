@@ -26,7 +26,7 @@ Two Modal secrets are required. Create them once with the Modal CLI:
 
     modal secret create supabase-gist-credentials \\
         SUPABASE_DATA_URL=https://xxxxx.supabase.co \\
-        SUPABASE_SERVICE_ROLE_KEY=eyJ...
+        SUPABASE_SERVICE_ROLE_KEY=sb_secret_...   # name is historical; holds the new secret key
 
 DEPLOY
 ------
@@ -97,7 +97,7 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install(
         "anthropic==0.91.0",  # bumped from 0.39.0: supports current models; works with httpx 0.28 (no proxies= bug)
-        "supabase==2.28.3",  # >=2.28 accepts the new sb_secret_ key format (2.9.1's regex rejected non-JWT keys). Prereq for the key migration; Modal secret still holds the legacy service_role JWT — swap pending, see Dev_Tasks.md task 11.
+        "supabase==2.28.3",  # >=2.28 accepts the new sb_secret_ key format (2.9.1's regex rejected non-JWT keys). The Modal secret holds an sb_secret_ key since 2026-12-09 (Dev_Tasks.md task 11) — don't downgrade below 2.28.
         "fastapi==0.115.0",
         "pydantic==2.11.7",  # bumped from 2.9.2: supabase 2.28.3 -> realtime requires pydantic>=2.11.7
     )

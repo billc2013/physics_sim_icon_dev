@@ -24,7 +24,7 @@ Done locally:
 
 Remaining:
 - Tasks 4, 5, 9b, 11, and the production-walkthrough piece of 10 (9a — GitHub push — is done)
-- Task 11 (Supabase `sb_secret_` key migration) has a real external deadline: legacy keys deleted late 2026
+- Task 11 (Supabase `sb_secret_` key migration): swap done and verified 2026-12-09; only deleting the legacy key remains
 
 The app works end-to-end on `vercel dev` (login → grid → review → four generate flows with queue + collider generation → audit log → manual download/upload → zip export with manifest + colliders). What's missing is multi-user (Realtime), production deploy, Duncan's bootstrap, and the prod walkthrough of the zip export.
 
@@ -36,10 +36,12 @@ The app works end-to-end on `vercel dev` (login → grid → review → four gen
 GIST MVP beta now sets priorities, and most of what a teacher would notice is
 GIST-side work. From this repo:
 
-1. **Check Task 11's deadline first.** Legacy `service_role` keys are deleted
-   "late 2026" and it is December. Modal's generation *and* the daily keep-alive
-   use that key; if it dies the keep-alive fails and the free-tier DB can pause.
-   Look up the exact date in the Supabase dashboard, then schedule accordingly.
+1. **Task 11 — key swap ✅ done 2026-12-09.** Modal's `supabase_for_svg_gen`
+   secret now holds an `sb_secret_…` key; both Modal apps redeployed, keep-alive
+   ran without a 401, and a Flow A generation worked through `vercel dev`. The
+   deletion deadline no longer threatens this repo. **Left:** delete the legacy
+   `service_role` key in the Supabase dashboard once the scheduled keep-alive has
+   run on its own.
 2. **Task 17 → SG3** (`mirrorable: false` manifest field) — ✅ **built and
    exported 2026-12-09** (stored inside `physical_properties`, no migration;
    manifest v3; 18 sprites flagged). GIST's reader is its follow-up.
@@ -300,7 +302,19 @@ Fix (shipped and verified by Bill): switched the stale predicate to `updatedAt >
 
 ---
 
-### 11. Migrate Modal service-role key to the new `sb_secret_` format `[ ]`
+### 11. Migrate Modal service-role key to the new `sb_secret_` format `[~]`
+
+**Status 2026-12-09: swapped and verified; only the legacy-key deletion is left.**
+Bill replaced the value of `SUPABASE_SERVICE_ROLE_KEY` in the `supabase_for_svg_gen`
+Modal secret with a new `sb_secret_…` key (dashboard edit, variable name kept, no code
+change), redeployed `generate_svg.py` and `keep_alive.py`, ran `modal run
+modal_functions/keep_alive.py` with no 401, and generated a ball through Flow A on
+`vercel dev` (which reads library names and writes the `generation_sessions` audit row
+on the key). The schema's `pg_cron` heartbeat is plain SQL and holds no key; nothing in
+`api/` or `src/` uses a server key. **Remaining:** delete the legacy `service_role` key
+in the Supabase dashboard after the scheduled 06:00 UTC keep-alive has run on its own.
+The local scripts (`seed.js`, `clean-collinear.js`, `collider-lever-probe.js --from-db`)
+take the key inline per run, so pass the `sb_secret_` key there from now on.
 
 Supabase has deprecated the legacy JWT-based API keys (`anon`, `service_role`). The
 browser side already uses the new `sb_publishable_…` publishable key, but the

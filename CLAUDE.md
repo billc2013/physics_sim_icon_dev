@@ -453,7 +453,7 @@ These names diverged from the original plan in CLAUDE.md after Bill set them up.
 
 The function references both via `modal.Secret.from_name(...)` in [modal_functions/generate_svg.py](modal_functions/generate_svg.py).
 
-> **Key format note:** `SUPABASE_SERVICE_ROLE_KEY` currently holds the **legacy `service_role` JWT** (`eyJ…`), which Supabase has deprecated (legacy keys deleted late 2026). The browser side already uses the new `sb_publishable_…` format; the Modal server side has **not** migrated to `sb_secret_…` yet. The `supabase==2.28.3` pin is the prerequisite (it accepts non-JWT keys); the actual key swap is **Dev_Tasks.md task 11**. Don't assume the migration is done.
+> **Key format note:** since **2026-12-09** `SUPABASE_SERVICE_ROLE_KEY` holds a new **`sb_secret_…` secret key**, not the legacy `service_role` JWT (Supabase deletes legacy keys late 2026). The variable *name* was kept on purpose, so no code changed; the name is historical. Verified the same day: both Modal apps redeployed, keep-alive ran without a 401, a Flow A generation succeeded. The `supabase==2.28.3` pin is what lets the client accept a non-JWT key — don't downgrade it. Still open (Dev_Tasks.md task 11): delete the legacy key in the Supabase dashboard. Local scripts that take the key inline need the `sb_secret_` key too.
 
 ## Vercel env vars — important behavior
 

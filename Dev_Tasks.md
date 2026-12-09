@@ -40,9 +40,9 @@ GIST-side work. From this repo:
    "late 2026" and it is December. Modal's generation *and* the daily keep-alive
    use that key; if it dies the keep-alive fails and the free-tier DB can pause.
    Look up the exact date in the Supabase dashboard, then schedule accordingly.
-2. **Task 17 → SG3** (`mirrorable: false` manifest field) — ◐ **code done
-   2026-12-09** (stored inside `physical_properties`, no migration; manifest v3).
-   Left: Bill ticks the two clocks, then one full export to GIST.
+2. **Task 17 → SG3** (`mirrorable: false` manifest field) — ✅ **built and
+   exported 2026-12-09** (stored inside `physical_properties`, no migration;
+   manifest v3; 18 sprites flagged). GIST's reader is its follow-up.
 3. **Task 18 is PARKED** (Bill, 2026-12-08) until after the MVP. Task 17's SG5 is
    closed; SG4 is open and unscheduled.
 4. ✅ **Code done 2026-12-09; reaches GIST with the SG3 export.** **Drop `exported_by` from the export manifest** (Bill, 2026-12-08, recorded in
@@ -1184,7 +1184,7 @@ in the live manifest (see the 2026-12-08 status block at the top of this file).
 #### Still open from the packet
 
 - **SG3 — `mirrorable: false` as a manifest field** `[◐]` *approved by Bill
-  2026-12-06; code done 2026-12-09, awaiting the flags and the export.* A **hard override** that beats an explicit authored
+  2026-12-06; built and exported 2026-12-09. GIST's reader is its follow-up.* A **hard override** that beats an explicit authored
   `facing` and reports on gist's diagnostics bus, because a backwards clock face
   is never what an author meant. Replaces gist's hardcoded `NON_FLIPPING_SPRITES`
   list, which conflates two different reasons: `alarm_clock` and
@@ -1208,10 +1208,17 @@ in the live manifest (see the 2026-12-08 status block at the top of this file).
     explicit `false` exports as `true`. Checked by running the real function:
     collider-only entries (all 263 today) export unchanged apart from
     `mirrorable: true`.
-  - **Left to do (Bill):** tick `alarm_clock` and `large_analog_clock_face`
-    (neither has variants; `arrow` stays unticked), then **Download approved →
-    All approved** with the manifest, so the whole file is replaced. That export
-    also removes `exported_by` from GIST's live copy.
+  - ✅ **Flagged and exported 2026-12-09** (Download approved → All approved,
+    `exported_at 2026-12-09T16:56:53Z`, dropped into `../gist/public/renderables/`,
+    not yet committed there). **18 sprites carry `mirrorable: false`:**
+    `alarm_clock`, `large_analog_clock_face`, `milk_carton` (printed label) and
+    `billiard_ball_1`–`15` (numerals); none has colour variants. `arrow` and
+    `cue_ball` stay `true` on purpose. Checked against GIST's committed manifest:
+    263 entries, 1:1 with the SVGs, every entry identical apart from the new
+    field, no `exported_by` and no `@` in the file, `overcap_split` hash
+    unchanged at `0d81875d80b49297`. Bill picked the set beyond the two clocks;
+    a first export had missed `large_analog_clock_face` and `billiard_ball_7`,
+    caught by that check and re-exported before GIST used it.
   - **For the GIST session**, which keeps `NON_FLIPPING_SPRITES` until this
     export arrives: *treat a missing `mirrorable` as `true`; only an explicit
     `mirrorable: false` blocks mirroring, and it beats an authored `facing`, with
